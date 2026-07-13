@@ -1,13 +1,21 @@
-NAME ?= ns3
-NS3_DOCKER_TAG ?= 3.0
+IMAGE := ns3
+TAG := 3.48
 
-all: build start
+NS3_HOME := /opt/ns-3.48
 
 .PHONY: build start
+
 build:
-	docker build \
-		--tag="hygorjardim/ns3:$(NS3_DOCKER_TAG)" \
+	DOCKER_BUILDKIT=1 docker build \
+		--progress=plain \
+		-t $(IMAGE):$(TAG) \
 		.
 
 start:
-	docker run -ti --privileged --network=host -p 5060:5060 --name $(NAME) hygorjardim/ns3:$(NS3_DOCKER_TAG)
+	mkdir -p scratch results
+	docker run --rm -it \
+		--workdir $(NS3_HOME) \
+		-v $(PWD)/scratch:$(NS3_HOME)/scratch \
+		-v $(PWD)/results:/workspace/results \
+		$(IMAGE):$(TAG)
+
