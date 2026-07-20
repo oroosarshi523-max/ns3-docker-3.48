@@ -4,10 +4,12 @@ FROM ubuntu:24.04
 
 ARG DEBIAN_FRONTEND=noninteractive
 ARG NS3_VERSION=3.48
+ARG NETANIM_VERSION=3.110
 ARG NS3_UID=10001
 ARG NS3_GID=10001
 
 ENV NS3_HOME=/opt/ns-${NS3_VERSION}
+ENV NETANIM_HOME=/opt/netanim-${NETANIM_VERSION}
 ENV CCACHE_DIR=/home/ns3/.cache/ccache
 ENV CCACHE_MAXSIZE=2G
 ENV CCACHE_COMPRESS=true
@@ -30,7 +32,16 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         pkg-config \
         python3 \
         python3-dev \
-        tar
+        tar \
+        git \
+        clang \
+        sqlite3 \
+        libsqlite3-dev \
+        qmake6 \
+        qt6-base-dev \
+        libqt6svg6 \
+        libglvnd-dev \
+        qt6-svg-dev
 
 RUN groupadd --gid "${NS3_GID}" ns3 \
     && useradd \
@@ -73,6 +84,41 @@ RUN --mount=type=cache,id=ns3-ccache,target=/home/ns3/.cache/ccache,sharing=lock
     && ccache --show-stats
 
 RUN ./ns3 run hello-simulator
+
+USER root
+WORKDIR /opt
+
+RUN install \
+        --directory \
+        --owner=ns3 \
+        --group=ns3 \
+        "${NETANIM_HOME}"
+
+USER ns3
+
+RUN git clone \
+        --branch "netanim-${NETANIM_VERSION}" \
+        --depth 1 \
+        https://gitlab.com/nsnam/netanim.git \
+        "${NETANIM_HOME}"
+
+WORKDIR ${NETANIM_HOME}
+
+RUN --mount=type=cache,id=ns3-ccache,target=/home/ns3/.cache/ccache,sharing=locked,uid=10001,gid=10001,mode=0775 \
+    ccache --zero-stats \
+    && cmake \
+        -S . \
+        -B build \
+        -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_CXX_COMPILER_LAUNCHER=/usr/bin/ccache \
+    && cmake \
+        --build build \
+        --parallel "$(nproc)" \
+    && test -x build/bin/netanim \
+    && ccache --show-stats
+
+WORKDIR ${NS3_HOME}
 
 CMD ["/bin/bash"]
 

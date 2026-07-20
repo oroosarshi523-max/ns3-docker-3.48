@@ -15,6 +15,8 @@ start:
 	mkdir -p scratch results
 	docker run --rm -it \
 		--workdir $(NS3_HOME) \
+		-e DISPLAY=$(DISPLAY) \
+		-v /tmp/.X11-unix:/tmp/.X11-unix:rw \
 		-v $(PWD)/scratch:$(NS3_HOME)/scratch \
 		-v $(PWD)/results:/workspace/results \
 		$(IMAGE):$(TAG)
